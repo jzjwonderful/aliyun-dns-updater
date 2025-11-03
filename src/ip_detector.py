@@ -19,11 +19,6 @@ class IPDetector:
     # List of IP detection services in order of preference
     IP_SERVICES: List[Dict[str, str]] = [
         {
-            "name": "ipify",
-            "url": "https://api.ipify.org",
-            "timeout": 5
-        },
-        {
             "name": "icanhazip",
             "url": "https://icanhazip.com",
             "timeout": 5

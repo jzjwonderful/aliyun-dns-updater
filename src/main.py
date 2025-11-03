@@ -76,7 +76,12 @@ def main(config: Config) -> int:
         logger.error("Invalid configuration. Please check your settings.")
         return 1
     
-    logger.info(f"Starting Aliyun DNS Updater for {config.get_full_domain()}")
+    # Support for multiple subdomains
+    domains = config.get_all_full_domains()
+    if len(domains) > 1:
+        logger.info(f"Starting Aliyun DNS Updater for {len(domains)} domains: {', '.join(domains)}")
+    else:
+        logger.info(f"Starting Aliyun DNS Updater for {domains[0]}")
     
     # Step 1: Detect current public IP
     logger.info("Detecting public IP address...")
@@ -96,44 +101,67 @@ def main(config: Config) -> int:
         config.aliyun_region
     )
     
-    # Step 3: Check current DNS record
-    logger.info(f"Checking DNS record for {config.get_full_domain()}...")
-    existing_record = dns_updater.find_record(
-        config.domain_name,
-        config.subdomain,
-        config.record_type
-    )
+    # Step 3 & 4: Process each subdomain
+    total_success = 0
+    total_failed = 0
+    total_skipped = 0
     
-    if existing_record:
-        existing_ip = existing_record.get('Value')
-        logger.info(f"Current DNS record: {existing_ip}")
+    for subdomain in config.subdomains:
+        full_domain = f"{subdomain}.{config.domain_name}" if subdomain and subdomain != '@' else config.domain_name
+        logger.info(f"\nProcessing domain: {full_domain}")
         
-        if existing_ip == current_ip:
-            logger.info("DNS record is already up to date")
-            return 0
-    else:
-        logger.info("No existing DNS record found")
+        # Check current DNS record
+        logger.info(f"Checking DNS record for {full_domain}...")
+        existing_record = dns_updater.find_record(
+            config.domain_name,
+            subdomain,
+            config.record_type
+        )
+        
+        if existing_record:
+            existing_ip = existing_record.get('Value')
+            logger.info(f"Current DNS record: {existing_ip}")
+            
+            if existing_ip == current_ip:
+                logger.info(f"DNS record for {full_domain} is already up to date")
+                total_skipped += 1
+                continue
+        else:
+            logger.info("No existing DNS record found")
+        
+        # Update or create DNS record
+        if config.dry_run:
+            logger.info(f"[DRY RUN] Would update {full_domain} to {current_ip}")
+            total_success += 1
+            continue
+        
+        logger.info(f"Updating DNS record to {current_ip}...")
+        success = dns_updater.update_or_create_record(
+            config.domain_name,
+            subdomain,
+            config.record_type,
+            current_ip,
+            config.record_ttl
+        )
+        
+        if success:
+            logger.info(f"Successfully updated {full_domain} to {current_ip}")
+            total_success += 1
+        else:
+            logger.error(f"Failed to update DNS record for {full_domain}")
+            total_failed += 1
     
-    # Step 4: Update or create DNS record
-    if config.dry_run:
-        logger.info(f"[DRY RUN] Would update {config.get_full_domain()} to {current_ip}")
-        return 0
+    # Summary
+    logger.info(f"\n{'='*50}")
+    logger.info(f"Update Summary:")
+    logger.info(f"  Total domains: {len(config.subdomains)}")
+    logger.info(f"  Updated: {total_success}")
+    logger.info(f"  Skipped (already up-to-date): {total_skipped}")
+    logger.info(f"  Failed: {total_failed}")
+    logger.info(f"{'='*50}")
     
-    logger.info(f"Updating DNS record to {current_ip}...")
-    success = dns_updater.update_or_create_record(
-        config.domain_name,
-        config.subdomain,
-        config.record_type,
-        current_ip,
-        config.record_ttl
-    )
-    
-    if success:
-        logger.info(f"Successfully updated {config.get_full_domain()} to {current_ip}")
-        return 0
-    else:
-        logger.error("Failed to update DNS record")
-        return 1
+    # Return success only if no failures
+    return 0 if total_failed == 0 else 1
 
 
 def parse_arguments() -> argparse.Namespace:

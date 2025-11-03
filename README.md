@@ -6,6 +6,7 @@
 
 - 🌐 多服务源IP检测，自动故障转移
 - 🔄 自动更新DNS A记录
+- 🎯 支持同时更新多个子域名
 - 🔒 安全的凭证管理（使用环境变量）
 - 📝 详细的日志记录
 - 🎨 彩色日志输出
@@ -56,7 +57,14 @@ ALIYUN_ACCESS_KEY_SECRET=your_access_key_secret_here
 
 # Domain configuration
 DOMAIN_NAME=example.com
-SUBDOMAIN=subdomain
+
+# Multiple subdomains support:
+# Option 1: Comma-separated list
+SUBDOMAIN=subdomain1,subdomain2,subdomain3
+
+# Option 2: Individual entries (can be used together with Option 1)
+# SUBDOMAIN_1=subdomain4
+# SUBDOMAIN_2=subdomain5
 
 # Optional: Record TTL (default: 600)
 RECORD_TTL=600
@@ -198,12 +206,39 @@ aliyun-domain/
 | ALIYUN_ACCESS_KEY_ID | 阿里云AccessKey ID | 是 | - |
 | ALIYUN_ACCESS_KEY_SECRET | 阿里云AccessKey Secret | 是 | - |
 | DOMAIN_NAME | 主域名 | 是 | example.com |
-| SUBDOMAIN | 子域名 | 是 | file |
+| SUBDOMAIN | 子域名（支持逗号分隔的多个子域名） | 是 | subdomain |
+| SUBDOMAIN_N | 额外的子域名（N为数字1,2,3...） | 否 | - |
 | RECORD_TTL | DNS记录TTL（秒） | 否 | 600 |
 | RECORD_TYPE | 记录类型 | 否 | A |
 | ALIYUN_REGION | 阿里云区域 | 否 | cn-hangzhou |
 | LOG_LEVEL | 日志级别 | 否 | INFO |
 | DRY_RUN | 模拟运行 | 否 | false |
+
+### 多子域名配置示例
+
+配置多个子域名有两种方式，可以单独使用或组合使用：
+
+**方式一：逗号分隔列表**
+```ini
+SUBDOMAIN=www,api,blog,admin
+```
+
+**方式二：独立配置项**
+```ini
+SUBDOMAIN_1=www
+SUBDOMAIN_2=api
+SUBDOMAIN_3=blog
+SUBDOMAIN_4=admin
+```
+
+**组合使用（所有子域名会合并处理）**
+```ini
+SUBDOMAIN=www,api
+SUBDOMAIN_1=blog
+SUBDOMAIN_2=admin
+```
+
+程序会自动去重并批量更新所有配置的子域名。
 
 ## IP检测服务
 
